@@ -1,0 +1,169 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Barlow", system-ui, sans-serif;
+  --font-heading: "Barlow Condensed", "Arial Narrow", sans-serif;
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  body {
+    @apply m-0 min-h-screen bg-[#0b1110] text-slate-100 antialiased;
+    font-family: var(--font-sans);
+  }
+
+  button,
+  [role="button"] {
+    @apply cursor-pointer;
+  }
+
+  :focus-visible {
+    @apply outline-3 outline-offset-2 outline-emerald-500;
+  }
+}
+
+.sig-pad {
+  @apply block h-auto w-full rounded-xl border-2 border-dashed border-slate-400 bg-white;
+  aspect-ratio: 600 / 220;
+  touch-action: none;
+}
+
+.rp {
+  @apply mx-auto max-w-[820px] bg-white p-[22px] text-[14px] leading-[1.45] text-[#111];
+  font-family: Barlow, Arial, sans-serif;
+  border-radius: 8px;
+}
+
+.rp h1 {
+  margin: 0;
+  font: 700 26px "Barlow Condensed", "Arial Narrow", sans-serif;
+}
+
+.rp h2 {
+  margin: 18px 0 6px;
+  border-bottom: 2px solid #15803d;
+  padding-bottom: 2px;
+  font: 700 18px "Barlow Condensed", "Arial Narrow", sans-serif;
+}
+
+.rp table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.rp td,
+.rp th {
+  border: 1px solid #cfd6dd;
+  padding: 5px 8px;
+  vertical-align: top;
+}
+
+.rp td:first-child {
+  width: 42%;
+  background: #f1f4f7;
+  font-weight: 600;
+}
+
+.rp .sig-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+.rp .sig-grid > div {
+  min-width: 0;
+  border: 1.5px solid #aeb8c2;
+  border-radius: 8px;
+  padding: 5px 8px;
+  text-align: center;
+}
+
+.rp .sig-grid p {
+  margin: 0 0 3px;
+  font-size: 12px;
+}
+
+.rp .sig-name {
+  min-height: 18px;
+  margin: 2px 0 0;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.rp .sig {
+  display: block;
+  width: 100%;
+  max-width: 150px;
+  height: 50px;
+  margin: 0 auto;
+  object-fit: contain;
+  border-bottom: 1px solid #111;
+}
+
+#rv {
+  @apply fixed inset-0 z-50 overflow-auto bg-[#101816] px-3 pb-5;
+  padding-top: calc(10px + env(safe-area-inset-top, 0px));
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm 10mm 16mm;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  #rv,
+  #rv * {
+    visibility: visible;
+  }
+
+  #rv {
+    position: absolute;
+    inset: 0;
+    overflow: visible;
+    background: #fff;
+    padding: 0;
+  }
+
+  #rv .print-hidden {
+    display: none;
+  }
+
+  .rp {
+    max-width: none;
+    width: auto;
+    margin: 0;
+    padding: 0;
+    border-radius: 0;
+  }
+
+  .rp h1,
+  .rp h2,
+  .rp .sig-grid,
+  .rp .observation-box,
+  .rp .g {
+    break-after: avoid;
+    break-inside: avoid-page;
+  }
+
+  .rp table {
+    break-inside: auto;
+  }
+
+  .rp tr {
+    break-inside: avoid;
+    break-after: auto;
+  }
+}
+
+@page {
+  size: A4 portrait;
+  margin: 12mm 10mm 16mm;
+}
