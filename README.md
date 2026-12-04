@@ -1,4 +1,4 @@
-# SEMP ARCON - Visita preventiva
+# Visita preventiva
 
 Aplicação web para padronizar e registrar visitas de manutenção preventiva em unidades da DTI VV Refeições.
 
