@@ -2,13 +2,11 @@ import { supabase } from './supabase.js';
 
 const VISIT_ASSETS = 'visit-assets';
 const STORAGE_PREFIX = 'storage:';
-const TEMPLATE = 'semp.modelo';
 
 const requireSupabase = () => {
   if (!supabase) throw new Error('Supabase não configurado. Defina as variáveis VITE_SUPABASE_URL e VITE_SUPABASE_PUBLISHABLE_KEY.');
   return supabase;
 };
-
 const mapAssets = async (value, mapper) => {
   if (typeof value === 'string') {
     if (value.startsWith('data:image/') || value.startsWith(STORAGE_PREFIX)) return mapper(value);
@@ -142,17 +140,4 @@ export const visitsApi = {
     if (error) throw error;
     await removeAssets(data.flatMap((row) => getAssetPaths(row.payload)));
   },
-};
-
-const readLocal = (key, fallback) => {
-  try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
-};
-const writeLocal = (key, value) => {
-  try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; }
-};
-
-export const templateApi = {
-  load: (fallback) => readLocal(TEMPLATE, fallback),
-  save: (template) => writeLocal(TEMPLATE, template),
-  reset: () => localStorage.removeItem(TEMPLATE),
 };

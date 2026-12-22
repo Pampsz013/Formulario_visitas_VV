@@ -10,7 +10,9 @@ export default function VisitList({ visits, currentUserId, onReport, onEdit, onR
     <Card className="flex items-center justify-between gap-3" key={`${v.ownerId}:${v.id}`}>
       <div>
         <h2 className="font-[var(--font-heading)] text-xl font-bold">{v.data.unidade || 'Sem nome'}</h2>
-        <p className="text-sm text-slate-400">{fmt(v.data.data)} · {v.data.tecnico || '—'} · {v.data.sit || 'sem situação'}</p>
+        <p className="text-sm text-slate-400">
+          {fmt(v.data.data)} · {v.data.tecnico || '—'} · {v.data.pendencias || v.data.pend ? 'Com pendências' : v.data.sit || 'Ordem de serviço'}
+        </p>
       </div>
       <div className="flex flex-wrap gap-2">
         <Button variant="primary" onClick={() => onReport(v)}>Relatório</Button>

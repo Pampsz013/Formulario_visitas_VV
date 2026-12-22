@@ -2,18 +2,17 @@ import { useState } from 'react';
 import VisitForm from './components/VisitForm.jsx';
 import VisitList from './components/VisitList.jsx';
 import ReportView from './components/ReportView.jsx';
-import TemplateEditor from './components/TemplateEditor.jsx';
+import Dashboard from './components/Dashboard.jsx';
 import AuthScreen from './components/AuthScreen.jsx';
 import AdminUsers from './components/AdminUsers.jsx';
 import PasswordSetup from './components/PasswordSetup.jsx';
 import { useVisits } from './hooks/useVisits.js';
-import { useTemplate } from './hooks/useTemplate.js';
 import { useAuth } from './hooks/useAuth.js';
 import { isSupabaseConfigured } from './lib/supabase.js';
 import { newVisit } from './lib/visit.js';
 import { Button } from './components/ui.jsx';
 
-const TABS = [['new', 'Nova visita'], ['saved', 'Visitas salvas'], ['model', 'Modelo']];
+const TABS = [['new', 'Nova OS'], ['saved', 'Visitas salvas'], ['dashboard', 'Dashboard']];
 
 export default function App() {
   const auth = useAuth();
@@ -64,7 +63,6 @@ export default function App() {
 
 function VisitApp({ auth }) {
   const { visits, save, remove, error: visitsError } = useVisits();
-  const { template, update, reset } = useTemplate();
   const [tab, setTab] = useState('new');
   const [visit, setVisit] = useState(newVisit);
   const [report, setReport] = useState(null);
@@ -74,16 +72,27 @@ function VisitApp({ auth }) {
   const tabs = auth.profile.role === 'admin' ? [...TABS, ['admin', 'Acessos']] : TABS;
 
   const handleSave = async () => {
-    const { unidade, tecnico } = visit.data;
-    if (!unidade || !tecnico) return say('Preencha unidade e técnico.');
-    const assinaturaTecnico = visit.signatureTecnico;
-    const assinaturaResponsavel = visit.signatureResponsavel || visit.signature;
+    const visitToSave = {
+      ...visit,
+      data: {
+        ...visit.data,
+        unidade: String(visit.data.unidade || '').trim().toLocaleUpperCase('pt-BR'),
+        tecnico: String(visit.data.tecnico || '').trim().toLocaleUpperCase('pt-BR'),
+      },
+    };
+    const { unidade, tecnico } = visitToSave.data;
+    const responsavelUnidade = visitToSave.data.responsavelUnidade || visitToSave.data.assNome || visitToSave.data.acomp;
+    if (!unidade || !tecnico || !responsavelUnidade) {
+      return say('Preencha unidade, técnico e responsável da unidade.');
+    }
+    const assinaturaTecnico = visitToSave.signatureTecnico;
+    const assinaturaResponsavel = visitToSave.signatureResponsavel || visitToSave.signature;
     if (!assinaturaTecnico) return say('A assinatura do técnico é necessária.');
     if (!assinaturaResponsavel) return say('A assinatura do responsável da unidade é necessária.');
     try {
-      await save(visit);
-      say('Visita salva.');
-      setReport(visit);
+      await save(visitToSave);
+      say('Ordem de serviço salva.');
+      setReport(visitToSave);
       setVisit(newVisit());
       window.scrollTo(0, 0);
     } catch (error) {
@@ -92,10 +101,10 @@ function VisitApp({ auth }) {
   };
 
   return (
-    <main className="mx-auto max-w-2xl px-3 pb-24 pt-[calc(16px+env(safe-area-inset-top))]">
+    <main className={`mx-auto px-3 pb-24 pt-[calc(16px+env(safe-area-inset-top))] ${tab === 'dashboard' ? 'max-w-7xl' : 'max-w-2xl'}`}>
       <header className="mb-3 flex items-start justify-between gap-3">
         <div>
-          <h1 className="font-[var(--font-heading)] text-3xl font-bold text-slate-100">Visita preventiva</h1>
+          <h1 className="font-[var(--font-heading)] text-3xl font-bold text-slate-100">Ordem de Serviço</h1>
           <small className="text-emerald-400">DTI VV REFEIÇOES · {auth.profile.display_name || auth.profile.email}</small>
         </div>
         <Button onClick={async () => {
@@ -128,17 +137,10 @@ function VisitApp({ auth }) {
           }}
         />
       )}
-      {tab === 'model' && (
-        <TemplateEditor
-          template={template}
-          onChange={update}
-          onReset={reset}
-          onPreview={() => setReport(visits[0] || visit)}
-        />
-      )}
+      {tab === 'dashboard' && <Dashboard visits={visits} />}
       {tab === 'admin' && auth.profile.role === 'admin' && <AdminUsers currentUserId={auth.profile.id} />}
 
-      {report && <ReportView visit={report} template={template} onClose={() => setReport(null)} />}
+      {report && <ReportView visit={report} onClose={() => setReport(null)} />}
       {toast && (
         <div className="fixed bottom-20 left-1/2 z-[60] max-w-[90%] -translate-x-1/2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white shadow-lg">
           {toast}

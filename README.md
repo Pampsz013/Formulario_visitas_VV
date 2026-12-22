@@ -1,8 +1,8 @@
 # Visita preventiva
 
-Aplicação web para padronizar e registrar visitas de manutenção preventiva em unidades da DTI VV Refeições.
+Aplicação web para registrar ordens de serviço de manutenção corretiva e preventiva de TI nas unidades da DTI VV Refeições. O formulário e o relatório seguem o padrão FOR_TI_05, Revisão 01.
 
-O sistema permite cadastrar informações da unidade e do técnico, avaliar computadores, impressoras, internet, celulares, tablets, racks e câmeras, anexar fotos e coletar as assinaturas do técnico e do responsável da unidade. Ao finalizar, o usuário pode visualizar o relatório na tela e baixá-lo como um documento HTML.
+O sistema permite registrar os dados da visita, inventariar os equipamentos, preencher as listas de verificação, documentar pendências e coletar as assinaturas do técnico e do responsável da unidade. O relatório pode ser visualizado, baixado como HTML ou impresso/salvo como PDF.
 
 ## Para que o projeto é utilizado
 
@@ -10,17 +10,19 @@ O sistema permite cadastrar informações da unidade e do técnico, avaliar comp
 - Documentar o estado dos equipamentos e identificar pendências.
 - Registrar ações realizadas, observações e necessidades de substituição.
 - Acompanhar visitas realizadas por técnicos.
-- Centralizar fotos, assinaturas e dados das visitas.
-- Gerar um relatório padronizado, com modelo personalizável em Markdown ou HTML.
+- Centralizar assinaturas e dados das visitas.
+- Gerar uma ordem de serviço padronizada em quatro páginas, pronta para impressão ou exportação em PDF.
 
 ## Principais funcionalidades
 
 - Cadastro completo da visita com dados gerais e horários.
-- Avaliação dos equipamentos por unidade.
-- Captura ou envio de fotos por seção do formulário.
+- Registro dos dados da visita, incluindo endereço, data, horários e responsáveis.
 - Assinatura do técnico e do responsável da unidade.
-- Criação de relatório a partir de um modelo com marcadores.
-- Personalização e restauração do modelo de relatório.
+- Inventário de patrimônio com identificação, marca/modelo, número de série, local, IP e status.
+- Listas de verificação com status OK, N/A ou Pendente e campo de observações/ações.
+- Cabeçalho, tabelas, prazos e assinaturas no padrão FOR_TI_05.
+- Dashboard geral com filtros e gráficos de visitas, status e pendências.
+- Detalhamento dos dados, inventário e respostas de cada ordem de serviço.
 - Controle de usuários ativos e perfis de administrador e técnico.
 - Armazenamento centralizado das visitas e dos arquivos.
 - Visualização própria das visitas para técnicos e visão geral para administradores.
@@ -30,6 +32,7 @@ O sistema permite cadastrar informações da unidade e do técnico, avaliar comp
 | Tecnologia | Uso no projeto |
 |---|---|
 | React 18 | Interface e componentes da aplicação |
+| Recharts | Gráficos do dashboard |
 | Vite 5 | Servidor de desenvolvimento e geração da versão de produção |
 | Tailwind CSS 4 | Estilização por meio do plugin integrado ao Vite |
 | JavaScript / JSX | Desenvolvimento da interface e das regras de negócio |
@@ -79,41 +82,28 @@ A saída será criada na pasta `dist/`.
 ## Uso da aplicação
 
 1. Faça login com uma conta ativa.
-2. Em **Nova visita**, informe a unidade, o técnico e o período da visita.
-3. Responda às perguntas dos equipamentos presentes na unidade.
-4. Adicione fotos e observações quando necessário.
-5. Informe pendências e a situação final da unidade.
-6. Colete as assinaturas do técnico e do responsável.
-7. Salve a visita e visualize ou baixe o relatório.
-8. Consulte registros anteriores em **Visitas salvas**.
+2. Em **Nova OS**, informe os dados da visita e o inventário de patrimônio.
+3. Preencha as listas de verificação e as observações/ações de cada item.
+4. Registre pendências, ações corretivas e recomendações.
+5. Colete as assinaturas do técnico e do responsável da unidade.
+6. Salve a ordem de serviço e visualize, baixe ou imprima o relatório.
+7. Consulte registros anteriores em **Visitas salvas**.
+8. Acesse **Dashboard** para filtrar ordens de serviço e consultar indicadores, gráficos e detalhes por visita.
 
-Administradores também podem gerenciar usuários, perfis e ativações na aba **Acessos**.
+Administradores também podem gerenciar usuários, perfis e ativações na aba **Acessos**. O layout do relatório é fixo para manter o padrão do formulário FOR_TI_05.
 
-Na aba **Modelo**, o relatório pode ser personalizado com Markdown ou HTML. Os principais marcadores disponíveis são:
-
-| Marcador | Resultado |
-|---|---|
-| `{{unidade}}`, `{{tecnico}}`, `{{data}}`, `{{pend}}` | Dados gerais da visita |
-| `{{comp.func}}`, `{{imp.sn}}`, `{{net.tipo}}` | Campos específicos de um equipamento |
-| `{{secao:comp}}` | Conteúdo completo de uma seção |
-| `{{secoes}}` | Todas as seções de equipamentos |
-| `{{fotos:comp}}`, `{{fotos:pend}}` | Fotos de uma seção |
-| `{{assinatura}}` | Assinaturas do técnico e do responsável |
-| `{{assinatura_tecnico}}` | Assinatura do técnico |
-| `{{assinatura_responsavel}}` | Assinatura do responsável |
-
-Scripts e atributos de eventos são removidos do modelo por segurança.
+O dashboard considera apenas ordens salvas com o formato novo. Visitas antigas continuam disponíveis em **Visitas salvas**, mas não entram nos indicadores.
 
 ## Estrutura principal
 
 ```text
 src/
   components/              Interface, formulário e relatórios
-  config/schema.js         Campos e equipamentos do formulário
-  config/defaultTemplate.js Modelo padrão do relatório
+  components/Dashboard.jsx Indicadores, gráficos e detalhes das OS
+  config/schema.js         Listas de verificação e opções do inventário
   hooks/                   Autenticação e carregamento de dados
-  lib/report.js            Processamento e download do relatório
-  lib/storage.js           Visitas, imagens e modelo no Supabase
+  lib/report.js            Geração e download da ordem de serviço
+  lib/storage.js           Visitas e anexos no Supabase
   lib/supabase.js          Configuração do cliente Supabase
 supabase/
   migrations/              Estrutura inicial do banco
