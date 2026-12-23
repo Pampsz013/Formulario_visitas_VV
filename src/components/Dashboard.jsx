@@ -34,6 +34,22 @@ const getChecks = (visit) =>
   Object.values(visit.data?.checklists || {}).flatMap((section) =>
     Object.values(section || {}).filter((item) => item && typeof item === 'object'));
 
+const getPendingItems = (visit) => {
+  const data = visit.data || {};
+  const items = CHECKLIST_SECTIONS.flatMap((section) => section.items.flatMap((item) => {
+    const answer = data.checklists?.[section.id]?.[item.id] || {};
+    return answer.status === 'Pendente'
+      ? [{ section: section.title, label: item.label, details: answer.observacoes || '' }]
+      : [];
+  }));
+  const notes = String(data.pendencias || data.pend || '').trim();
+  if (notes) items.push({ section: 'Pendências, ações corretivas e recomendações', label: '', details: notes });
+  return items;
+};
+
+const isPopulatedInventoryItem = (item) =>
+  item && Object.values(item).some((value) => String(value || '').trim());
+
 const getChecklistCounts = (visits) => {
   const counts = Object.fromEntries(STATUS_OPTIONS.map((status) => [status, 0]));
   visits.forEach((visit) => {
@@ -118,7 +134,7 @@ function VisitDetails({ visit }) {
   const data = visit.data || {};
   const counts = getChecklistCounts([visit]);
   const inventory = (Array.isArray(data.inventario) ? data.inventario : [])
-    .filter((item) => item && Object.values(item).some((value) => String(value || '').trim()));
+    .filter(isPopulatedInventoryItem);
 
   return (
     <div className="space-y-3">
@@ -218,12 +234,101 @@ function VisitDetails({ visit }) {
   );
 }
 
+function InventoryDashboard({ visits }) {
+  const inventoryByUnit = new Map();
+  visits.forEach((visit) => {
+    const inventory = (Array.isArray(visit.data.inventario) ? visit.data.inventario : [])
+      .filter(isPopulatedInventoryItem);
+    if (!inventory.length) return;
+
+    const unitName = visit.data.unidade || 'Sem unidade';
+    const unitItems = inventoryByUnit.get(unitName) || [];
+    inventory.forEach((item, index) => unitItems.push({ visit, item, key: `${visit.id}-${index}` }));
+    inventoryByUnit.set(unitName, unitItems);
+  });
+  const units = [...inventoryByUnit.entries()].sort(([first], [second]) => first.localeCompare(second, 'pt-BR'));
+  const inventoryCount = units.reduce((sum, [, items]) => sum + items.length, 0);
+
+  return (
+    <div className="space-y-3">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Metric label="Equipamentos inventariados" value={inventoryCount} tone="text-blue-300" />
+        <Metric label="Unidades com inventário" value={units.length} />
+      </div>
+      {units.length ? units.map(([unitName, items]) => (
+        <Card key={unitName}>
+          <CardTitle>{unitName} · {items.length} {items.length === 1 ? 'equipamento' : 'equipamentos'}</CardTitle>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[1000px] border-collapse text-left text-sm">
+              <thead className="text-slate-400">
+                <tr>{['Data da visita', 'Tipo', 'ID Patrimônio', 'Marca / Modelo', 'Nº Série', 'Local / Setor', 'IP', 'Status', 'Ação / Observações'].map((label) => (
+                  <th className="border-b border-slate-700 px-2 py-2" key={label}>{label}</th>
+                ))}</tr>
+              </thead>
+              <tbody>
+                {items.map(({ visit, item, key }) => (
+                  <tr className="border-b border-slate-800" key={key}>
+                    <td className="px-2 py-2">{formatDate(visit.data.data)}</td>
+                    <td className="px-2 py-2">{item.tipo || '—'}</td>
+                    <td className="px-2 py-2">{item.patrimonio || item.idPatrimonio || '—'}</td>
+                    <td className="px-2 py-2">{item.marcaModelo || '—'}</td>
+                    <td className="px-2 py-2">{item.numeroSerie || '—'}</td>
+                    <td className="px-2 py-2">{item.localSetor || '—'}</td>
+                    <td className="px-2 py-2">{item.ip || '—'}</td>
+                    <td className="px-2 py-2">{item.status || '—'}</td>
+                    <td className="whitespace-pre-wrap px-2 py-2">{item.acaoObs || '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )) : (
+        <Card><p className="text-slate-400">Nenhum equipamento informado para os filtros selecionados.</p></Card>
+      )}
+    </div>
+  );
+}
+
+function PendingDashboard({ visits }) {
+  const pendingVisits = visits
+    .map((visit) => ({ visit, items: getPendingItems(visit) }))
+    .filter(({ items }) => items.length);
+  const pendingCount = pendingVisits.reduce((sum, { items }) => sum + items.length, 0);
+
+  return (
+    <div className="space-y-3">
+      <Metric label="Pendências para acompanhar" value={pendingCount} tone="text-amber-300" />
+      {pendingVisits.length ? pendingVisits.map(({ visit, items }) => (
+        <Card key={visit.id}>
+          <CardTitle>
+            {visit.data.unidade || 'Sem unidade'} · {formatDate(visit.data.data)}
+          </CardTitle>
+          <p className="mb-3 text-sm text-slate-400">Técnico: {visit.data.tecnico || '—'}</p>
+          <div className="space-y-2">
+            {items.map((item, index) => (
+              <div className="rounded-xl border border-amber-900/70 bg-amber-950/20 p-3" key={`${item.section}-${item.label}-${index}`}>
+                <p className="text-xs font-semibold uppercase tracking-wide text-amber-300">{item.section}</p>
+                {item.label && <p className="mt-1 font-semibold text-slate-100">{item.label}</p>}
+                <p className="mt-1 whitespace-pre-wrap text-sm text-slate-200">{item.details || 'Sem observações registradas.'}</p>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )) : (
+        <Card><p className="text-slate-400">Nenhuma pendência para os filtros selecionados.</p></Card>
+      )}
+    </div>
+  );
+}
+
 export default function Dashboard({ visits }) {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [unit, setUnit] = useState('');
   const [technician, setTechnician] = useState('');
   const [selectedId, setSelectedId] = useState('');
+  const [dashboardTab, setDashboardTab] = useState('overview');
 
   const newVisits = useMemo(() => visits.filter(isNewVisit), [visits]);
   const units = useMemo(() => [...new Set(newVisits.map((visit) => visit.data.unidade).filter(Boolean))].sort(), [newVisits]);
@@ -245,13 +350,13 @@ export default function Dashboard({ visits }) {
   }, [filteredVisits, selectedId]);
 
   const statusCounts = useMemo(() => getChecklistCounts(filteredVisits), [filteredVisits]);
-  const pendingVisitCount = useMemo(() => filteredVisits.filter((visit) =>
-    getChecks(visit).some((item) => item.status === 'Pendente')
-    || Boolean(visit.data.pendencias?.trim())).length, [filteredVisits]);
+  const pendingVisitCount = useMemo(() => filteredVisits.filter((visit) => getPendingItems(visit).length).length, [filteredVisits]);
   const inventoryCount = useMemo(() => filteredVisits.reduce((sum, visit) =>
     sum + (Array.isArray(visit.data.inventario)
-      ? visit.data.inventario.filter((item) => item && Object.values(item).some((value) => String(value || '').trim())).length
+      ? visit.data.inventario.filter(isPopulatedInventoryItem).length
       : 0), 0), [filteredVisits]);
+  const pendingItemCount = useMemo(() => filteredVisits.reduce((sum, visit) =>
+    sum + getPendingItems(visit).length, 0), [filteredVisits]);
 
   const monthlyData = useMemo(() => {
     const grouped = new Map();
@@ -307,8 +412,35 @@ export default function Dashboard({ visits }) {
         </div>
       </Card>
 
+      <nav className="flex flex-wrap gap-2" aria-label="Seções do dashboard" role="tablist">
+        {[
+          ['overview', 'Visão geral'],
+          ['inventory', `Inventário (${inventoryCount})`],
+          ['pending', `Pendências (${pendingItemCount})`],
+        ].map(([id, label]) => (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={dashboardTab === id}
+            className={`min-h-11 rounded-xl border px-4 py-2 font-semibold transition ${
+              dashboardTab === id
+                ? 'border-emerald-500 bg-emerald-600 text-white'
+                : 'border-slate-600 bg-[#1d2a26] text-slate-200 hover:bg-[#26352f]'
+            }`}
+            key={id}
+            onClick={() => setDashboardTab(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
+
       {!filteredVisits.length ? (
         <Card><p className="text-slate-400">Nenhuma OS corresponde aos filtros selecionados.</p></Card>
+      ) : dashboardTab === 'inventory' ? (
+        <InventoryDashboard visits={filteredVisits} />
+      ) : dashboardTab === 'pending' ? (
+        <PendingDashboard visits={filteredVisits} />
       ) : (
         <>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -377,8 +509,7 @@ export default function Dashboard({ visits }) {
                 </thead>
                 <tbody>
                   {filteredVisits.map((visit) => {
-                    const hasPending = getChecks(visit).some((item) => item.status === 'Pendente')
-                      || Boolean(visit.data.pendencias?.trim());
+                    const hasPending = getPendingItems(visit).length > 0;
                     return (
                       <tr className="border-b border-slate-800" key={visit.id}>
                         <td className="px-2 py-3">{formatDate(visit.data.data)}</td>

@@ -22,6 +22,8 @@ O sistema permite registrar os dados da visita, inventariar os equipamentos, pre
 - Listas de verificação com status OK, N/A ou Pendente e campo de observações/ações.
 - Cabeçalho, tabelas, prazos e assinaturas no padrão FOR_TI_05.
 - Dashboard geral com filtros e gráficos de visitas, status e pendências.
+- Abas de inventário agrupado por unidade e lista dedicada de pendências no dashboard.
+- Navegação lateral no desktop e menu adaptado para celulares, com formulário responsivo.
 - Detalhamento dos dados, inventário e respostas de cada ordem de serviço.
 - Controle de usuários ativos e perfis de administrador e técnico.
 - Armazenamento centralizado das visitas e dos arquivos.
@@ -88,7 +90,7 @@ A saída será criada na pasta `dist/`.
 5. Colete as assinaturas do técnico e do responsável da unidade.
 6. Salve a ordem de serviço e visualize, baixe ou imprima o relatório.
 7. Consulte registros anteriores em **Visitas salvas**.
-8. Acesse **Dashboard** para filtrar ordens de serviço e consultar indicadores, gráficos e detalhes por visita.
+8. Acesse **Dashboard** para filtrar ordens de serviço e consultar a visão geral, o inventário agrupado por unidade e uma lista dedicada de pendências.
 
 Administradores também podem gerenciar usuários, perfis e ativações na aba **Acessos**. O layout do relatório é fixo para manter o padrão do formulário FOR_TI_05.
 

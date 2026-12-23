@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import VisitForm from './components/VisitForm.jsx';
 import VisitList from './components/VisitList.jsx';
 import ReportView from './components/ReportView.jsx';
@@ -64,12 +64,23 @@ export default function App() {
 function VisitApp({ auth }) {
   const { visits, save, remove, error: visitsError } = useVisits();
   const [tab, setTab] = useState('new');
+  const [menuOpen, setMenuOpen] = useState(false);
   const [visit, setVisit] = useState(newVisit);
   const [report, setReport] = useState(null);
   const [toast, setToast] = useState('');
 
   const say = (m) => { setToast(m); setTimeout(() => setToast(''), 3200); };
   const tabs = auth.profile.role === 'admin' ? [...TABS, ['admin', 'Acessos']] : TABS;
+  const currentTabLabel = tabs.find(([id]) => id === tab)?.[1] || 'Ordem de Serviço';
+
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setMenuOpen(false);
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [menuOpen]);
 
   const handleSave = async () => {
     const visitToSave = {
@@ -100,52 +111,123 @@ function VisitApp({ auth }) {
     }
   };
 
-  return (
-    <main className={`mx-auto px-3 pb-24 pt-[calc(16px+env(safe-area-inset-top))] ${tab === 'dashboard' ? 'max-w-7xl' : 'max-w-2xl'}`}>
-      <header className="mb-3 flex items-start justify-between gap-3">
-        <div>
-          <h1 className="font-[var(--font-heading)] text-3xl font-bold text-slate-100">Ordem de Serviço</h1>
-          <small className="text-emerald-400">DTI VV REFEIÇOES · {auth.profile.display_name || auth.profile.email}</small>
-        </div>
-        <Button onClick={async () => {
-          try { await auth.signOut(); } catch (error) { say(`Não foi possível sair: ${error.message}`); }
-        }}>Sair</Button>
-      </header>
-      {visitsError && <p role="alert" className="mb-3 rounded-xl bg-red-950 p-3 text-sm text-red-200">{visitsError}</p>}
-      <nav className="mb-3 flex gap-2" aria-label="Seções">
-        {tabs.map(([id, label]) => (
-          <Button
-            key={id}
-            variant={tab === id ? 'primary' : 'secondary'}
-            className="flex-1"
-            onClick={() => setTab(id)}
-          >
-            {label}
-          </Button>
-        ))}
-      </nav>
+  const handleSignOut = async () => {
+    try { await auth.signOut(); } catch (error) { say(`Não foi possível sair: ${error.message}`); }
+  };
 
-      {tab === 'new' && <VisitForm visit={visit} onChange={setVisit} onSave={handleSave} />}
-      {tab === 'saved' && (
-        <VisitList
-          visits={visits}
-          currentUserId={auth.profile.id}
-          onReport={setReport}
-          onEdit={(v) => { setVisit(v); setTab('new'); window.scrollTo(0, 0); }}
-          onRemove={async (id, ownerId) => {
-            try { await remove(id, ownerId); } catch (error) { say(`Não foi possível excluir a visita: ${error.message}`); }
-          }}
+  return (
+    <div className="min-h-screen">
+      {menuOpen && (
+        <button
+          type="button"
+          aria-label="Fechar menu"
+          className="fixed inset-0 z-40 bg-black/60 md:hidden"
+          onClick={() => setMenuOpen(false)}
         />
       )}
-      {tab === 'dashboard' && <Dashboard visits={visits} />}
-      {tab === 'admin' && auth.profile.role === 'admin' && <AdminUsers currentUserId={auth.profile.id} />}
+      <aside className={`fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col border-r border-slate-800 bg-[#101816] px-4 pb-[calc(16px+env(safe-area-inset-bottom))] pt-[calc(16px+env(safe-area-inset-top))] transition-transform duration-200 md:w-64 md:translate-x-0 ${
+        menuOpen ? 'translate-x-0' : '-translate-x-full'
+      }`} aria-label="Navegação principal">
+        <div className="mb-8 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-600 font-bold tracking-wide text-white">VV</span>
+            <div>
+              <p className="font-[var(--font-heading)] text-xl font-bold text-slate-100">DTI VV</p>
+              <p className="text-xs uppercase tracking-[0.16em] text-slate-400">Visitas técnicas</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-700 text-slate-300 md:hidden"
+            aria-label="Fechar menu"
+            onClick={() => setMenuOpen(false)}
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="m6 6 12 12M18 6 6 18" />
+            </svg>
+          </button>
+        </div>
+        <nav className="space-y-1" aria-label="Seções">
+          {tabs.map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              aria-current={tab === id ? 'page' : undefined}
+              className={`flex min-h-12 w-full items-center rounded-xl px-3 text-left font-semibold transition ${
+                tab === id
+                  ? 'border border-emerald-800/80 bg-emerald-950/60 text-emerald-200'
+                  : 'border border-transparent text-slate-300 hover:bg-slate-800/70 hover:text-white'
+              }`}
+              onClick={() => {
+                setTab(id);
+                setMenuOpen(false);
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+        <div className="mt-auto border-t border-slate-800 pt-4">
+          <p className="text-xs leading-relaxed text-slate-500">Sistema de visitas técnicas<br />DTI VV Refeições</p>
+        </div>
+      </aside>
+
+      <div className="min-w-0 md:pl-64">
+        <header className="sticky top-0 z-30 border-b border-slate-800 bg-[#0b1110]/95 pt-[env(safe-area-inset-top)] backdrop-blur">
+          <div className="mx-auto flex min-h-14 max-w-[1600px] items-center justify-between gap-3 px-3 py-2 sm:px-6 lg:px-8">
+            <div className="flex min-w-0 items-center gap-3">
+              <button
+                type="button"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-700 text-slate-200 md:hidden"
+                aria-label="Abrir menu"
+                aria-expanded={menuOpen}
+                onClick={() => setMenuOpen(true)}
+              >
+                <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M4 6h16M4 12h16M4 18h16" />
+                </svg>
+              </button>
+              <div className="min-w-0">
+                <h1 className="truncate font-[var(--font-heading)] text-xl font-bold text-slate-100 sm:text-2xl">{currentTabLabel}</h1>
+                <p className="hidden text-xs text-slate-500 sm:block">DTI VV Refeições</p>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <span className="hidden max-w-48 truncate text-sm text-slate-400 lg:block">
+                {auth.profile.display_name || auth.profile.email}
+              </span>
+              <Button className="min-h-10 px-3 py-1.5 text-sm" onClick={handleSignOut}>Sair</Button>
+            </div>
+          </div>
+        </header>
+
+        <main className={`mx-auto w-full px-3 pb-20 pt-4 sm:px-6 sm:pt-6 lg:px-8 ${
+          tab === 'dashboard' ? 'max-w-[1600px]' : 'max-w-5xl'
+        }`}>
+          {visitsError && <p role="alert" className="mb-3 rounded-xl bg-red-950 p-3 text-sm text-red-200">{visitsError}</p>}
+          {tab === 'new' && <VisitForm visit={visit} onChange={setVisit} onSave={handleSave} />}
+          {tab === 'saved' && (
+            <VisitList
+              visits={visits}
+              currentUserId={auth.profile.id}
+              onReport={setReport}
+              onEdit={(v) => { setVisit(v); setTab('new'); window.scrollTo(0, 0); }}
+              onRemove={async (id, ownerId) => {
+                try { await remove(id, ownerId); } catch (error) { say(`Não foi possível excluir a visita: ${error.message}`); }
+              }}
+            />
+          )}
+          {tab === 'dashboard' && <Dashboard visits={visits} />}
+          {tab === 'admin' && auth.profile.role === 'admin' && <AdminUsers currentUserId={auth.profile.id} />}
+        </main>
+      </div>
 
       {report && <ReportView visit={report} onClose={() => setReport(null)} />}
       {toast && (
-        <div className="fixed bottom-20 left-1/2 z-[60] max-w-[90%] -translate-x-1/2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white shadow-lg">
+        <div className="fixed bottom-[calc(84px+env(safe-area-inset-bottom))] left-1/2 z-[60] max-w-[90%] -translate-x-1/2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white shadow-lg md:bottom-5">
           {toast}
         </div>
       )}
-    </main>
+    </div>
   );
 }

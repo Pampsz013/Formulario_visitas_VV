@@ -1,7 +1,7 @@
 const cx = (...classes) => classes.filter(Boolean).join(' ');
 
 export const Card = ({ children, className = '' }) => (
-  <section className={cx('mb-3 rounded-2xl border border-emerald-950/70 bg-[#15201d] p-4 shadow-xl shadow-black/10', className)}>
+  <section className={cx('mb-3 rounded-xl border border-emerald-950/70 bg-[#15201d] p-3 shadow-xl shadow-black/10 sm:rounded-2xl sm:p-4', className)}>
     {children}
   </section>
 );
