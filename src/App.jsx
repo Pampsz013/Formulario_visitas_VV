@@ -70,7 +70,7 @@ function VisitApp({ auth }) {
   const [toast, setToast] = useState('');
 
   const say = (m) => { setToast(m); setTimeout(() => setToast(''), 3200); };
-  const tabs = auth.profile.role === 'admin' ? [...TABS, ['admin', 'Acessos']] : TABS;
+  const tabs = auth.profile.role === 'admin' ? [...TABS, ['admin', 'Logins']] : TABS;
   const currentTabLabel = tabs.find(([id]) => id === tab)?.[1] || 'Ordem de Serviço';
 
   useEffect(() => {
@@ -218,7 +218,9 @@ function VisitApp({ auth }) {
             />
           )}
           {tab === 'dashboard' && <Dashboard visits={visits} />}
-          {tab === 'admin' && auth.profile.role === 'admin' && <AdminUsers currentUserId={auth.profile.id} />}
+          {tab === 'admin' && auth.profile.role === 'admin' && (
+            <AdminUsers currentUserId={auth.profile.id} accessToken={auth.session.access_token} />
+          )}
         </main>
       </div>
 

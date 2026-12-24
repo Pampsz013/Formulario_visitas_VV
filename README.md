@@ -40,7 +40,7 @@ O sistema permite registrar os dados da visita, inventariar os equipamentos, pre
 | JavaScript / JSX | Desenvolvimento da interface e das regras de negócio |
 | Supabase | Autenticação, banco PostgreSQL, armazenamento de arquivos e funções |
 | Supabase Storage | Armazenamento privado de fotos e assinaturas |
-| Supabase Edge Functions | Convite seguro de novos usuários |
+| Supabase Edge Functions | Convites e atualização protegida de contas |
 
 ## Como executar
 
@@ -92,7 +92,7 @@ A saída será criada na pasta `dist/`.
 7. Consulte registros anteriores em **Visitas salvas**.
 8. Acesse **Dashboard** para filtrar ordens de serviço e consultar a visão geral, o inventário agrupado por unidade e uma lista dedicada de pendências.
 
-Administradores também podem gerenciar usuários, perfis e ativações na aba **Acessos**. O layout do relatório é fixo para manter o padrão do formulário FOR_TI_05.
+Administradores também podem criar logins por convite, alterar permissões, ativar ou desativar contas e editar nome, e-mail e senha na aba **Logins**. As alterações diretas de e-mail e senha passam por uma Edge Function que verifica a função administrativa. O layout do relatório é fixo para manter o padrão do formulário FOR_TI_05.
 
 O dashboard considera apenas ordens salvas com o formato novo. Visitas antigas continuam disponíveis em **Visitas salvas**, mas não entram nos indicadores.
 
@@ -110,6 +110,7 @@ src/
 supabase/
   migrations/              Estrutura inicial do banco
   functions/invite-user/   Função para convidar usuários
+  functions/update-user/   Função protegida para editar contas
 ```
 
 ## Supabase
@@ -120,7 +121,7 @@ O Supabase fornece a infraestrutura central do projeto:
 - **PostgreSQL:** salva os perfis e os dados das visitas.
 - **Row Level Security:** limita o acesso aos registros conforme o perfil do usuário.
 - **Storage:** guarda as fotos e assinaturas no bucket privado `visit-assets`.
-- **Edge Functions:** permite que administradores convidem novos usuários sem expor a chave de serviço no navegador.
+- **Edge Functions:** permite que administradores convidem usuários e atualizem e-mail e senha sem expor a chave de serviço no navegador.
 
 Técnicos ativos podem criar e editar suas próprias visitas. Administradores podem consultar todas as visitas e gerenciar os usuários.
 
@@ -142,7 +143,7 @@ Técnicos ativos podem criar e editar suas próprias visitas. Administradores po
    Produção: https://seu-dominio.com
    ```
 
-6. Convide a primeira conta pelo painel do Supabase ou pela aba **Acessos** após publicar a Edge Function.
+6. Convide a primeira conta pelo painel do Supabase ou pela aba **Logins** após publicar as Edge Functions.
 7. Promova a conta inicial a administradora no SQL Editor:
 
    ```sql
@@ -151,19 +152,20 @@ Técnicos ativos podem criar e editar suas próprias visitas. Administradores po
    where email = lower('email-do-administrador');
    ```
 
-### Publicação da função de convites
+### Publicação das funções de contas
 
 Com a [Supabase CLI](https://supabase.com/docs/guides/cli) instalada:
 
 ```bash
 supabase link --project-ref seu-project-ref
 supabase functions deploy invite-user
-supabase secrets set APP_ORIGIN=https://seu-dominio.com
+supabase functions deploy update-user
+supabase secrets set "APP_ORIGIN=https://seu-dominio.com,http://localhost:5173"
 ```
 
-Para desenvolvimento local, use `APP_ORIGIN=http://localhost:5173`.
+`APP_ORIGIN` aceita uma lista de origens separadas por vírgula. Use os endereços exatos da aplicação (protocolo, domínio e porta, sem caminho ou barra final) e cadastre-os também nas URLs de redirecionamento do Auth. Por exemplo: `https://seu-dominio.com,http://localhost:5173`.
 
-A função utiliza as variáveis `SUPABASE_URL`, `SUPABASE_ANON_KEY` e `SUPABASE_SERVICE_ROLE_KEY` fornecidas pelo ambiente gerenciado do Supabase. Elas não devem ser copiadas para o código do frontend.
+As funções utilizam as variáveis `SUPABASE_URL`, `SUPABASE_ANON_KEY` e `SUPABASE_SERVICE_ROLE_KEY` fornecidas pelo ambiente gerenciado do Supabase. Elas não devem ser copiadas para o código do frontend.
 
 ### Migração de visitas antigas
 

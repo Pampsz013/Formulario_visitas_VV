@@ -1,14 +1,29 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': Deno.env.get('APP_ORIGIN') ?? '',
+const allowedOrigins = (Deno.env.get('APP_ORIGIN') ?? '')
+  .split(',')
+  .map((origin) => origin.trim().replace(/\/$/, ''))
+  .filter(Boolean);
+
+const corsHeadersFor = (origin: string | null) => ({
+  ...(origin && allowedOrigins.includes(origin) ? { 'Access-Control-Allow-Origin': origin } : {}),
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
-};
+  Vary: 'Origin',
+});
 
 Deno.serve(async (request) => {
+  const origin = request.headers.get('Origin');
+  const corsHeaders = corsHeadersFor(origin);
+  const originAllowed = !origin || allowedOrigins.includes(origin);
   if (request.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders });
+    return new Response(originAllowed ? 'ok' : 'Origin not allowed', {
+      status: originAllowed ? 200 : 403,
+      headers: corsHeaders,
+    });
+  }
+  if (!originAllowed) {
+    return Response.json({ error: 'Origin not allowed' }, { status: 403, headers: corsHeaders });
   }
   if (request.method !== 'POST') {
     return Response.json({ error: 'Method not allowed' }, { status: 405, headers: corsHeaders });
@@ -22,8 +37,7 @@ Deno.serve(async (request) => {
   const supabaseUrl = Deno.env.get('SUPABASE_URL');
   const anonKey = Deno.env.get('SUPABASE_ANON_KEY');
   const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-  const appOrigin = Deno.env.get('APP_ORIGIN');
-  if (!supabaseUrl || !anonKey || !serviceRoleKey || !appOrigin) {
+  if (!supabaseUrl || !anonKey || !serviceRoleKey || !allowedOrigins.length) {
     return Response.json({ error: 'Function environment is not configured' }, { status: 500, headers: corsHeaders });
   }
 
@@ -64,7 +78,7 @@ Deno.serve(async (request) => {
 
   const { data, error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(email, {
     data: { display_name: body.display_name?.trim() ?? '' },
-    redirectTo: appOrigin,
+    redirectTo: origin && allowedOrigins.includes(origin) ? origin : allowedOrigins[0],
   });
   if (inviteError) {
     return Response.json({ error: inviteError.message }, { status: 400, headers: corsHeaders });
