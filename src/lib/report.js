@@ -279,6 +279,10 @@ export const REPORT_CSS = `
   .rp th,.rp td{border:1px solid #c7d0dc;padding:5px 6px;vertical-align:middle;overflow-wrap:anywhere}
   .visit-table th{width:14%;background:#f2f4f8;color:#26436d;text-align:left}
   .visit-table td{width:36%;height:34px}
+  .technical-details-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:18px}
+  .technical-details-grid table{margin:0}
+  .technical-details-table th{width:38%;background:#f2f4f8;color:#26436d;text-align:left}
+  .technical-details-table td{height:34px}
   .reference-table th{background:#d7e5f7;color:#26436d;text-align:left}
   .reference-table td{height:30px}
   .inventory-table th,.checklist-table thead th{background:#3264a1;color:#fff;text-align:center;font-weight:700}
@@ -308,6 +312,13 @@ export const REPORT_CSS = `
   .signature-grid p{min-height:19px;margin:6px 0}
   .signature-image{display:block;width:100%;height:34px;object-fit:contain;object-position:left center;border-bottom:1px solid #111}
   .signature-line{height:34px;border-bottom:1px solid #111}
+  .technical-copy{min-height:48px;padding:8px 10px;border:1px solid #c7d0dc;overflow-wrap:anywhere}
+  .technical-copy ul{margin:0;padding-left:24px;list-style:disc}
+  .technical-copy li{margin:4px 0}
+  .technical-attachments{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .technical-attachments figure{margin:0;border:1px solid #c7d0dc;padding:8px;break-inside:avoid}
+  .technical-attachments img{display:block;width:100%;max-height:260px;object-fit:contain}
+  .technical-attachments figcaption{padding-top:6px;overflow-wrap:anywhere;font-weight:700;text-align:center}
   @media screen{.report-page{box-shadow:0 2px 18px #0002}}
   @media print{
     @page{size:A4 portrait;margin:12mm 10mm 16mm}
@@ -320,8 +331,8 @@ export const REPORT_CSS = `
   }
 `;
 
-export function downloadReport(html, name) {
-  const documentHtml = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Ordem de Serviço</title><style>@page{size:A4 portrait;margin:12mm 10mm 16mm}body{margin:0;background:#fff}${REPORT_CSS}</style></head><body><main class="rp">${html}</main></body></html>`;
+export function downloadReport(html, name, title = 'Ordem de Serviço') {
+  const documentHtml = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(title)}</title><style>@page{size:A4 portrait;margin:12mm 10mm 16mm}body{margin:0;background:#fff}${REPORT_CSS}</style></head><body><main class="rp">${html}</main></body></html>`;
   const url = URL.createObjectURL(new Blob([documentHtml], { type: 'text/html;charset=utf-8' }));
   const link = document.createElement('a');
   link.href = url;

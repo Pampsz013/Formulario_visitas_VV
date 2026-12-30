@@ -1,18 +1,29 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import VisitForm from './components/VisitForm.jsx';
 import VisitList from './components/VisitList.jsx';
-import ReportView from './components/ReportView.jsx';
-import Dashboard from './components/Dashboard.jsx';
 import AuthScreen from './components/AuthScreen.jsx';
-import AdminUsers from './components/AdminUsers.jsx';
 import PasswordSetup from './components/PasswordSetup.jsx';
 import { useVisits } from './hooks/useVisits.js';
+import { useTechnicalReportSummary, useTechnicalReports } from './hooks/useTechnicalReports.js';
 import { useAuth } from './hooks/useAuth.js';
 import { isSupabaseConfigured } from './lib/supabase.js';
 import { newVisit } from './lib/visit.js';
+import { newTechnicalReport } from './lib/technicalReport.js';
 import { Button } from './components/ui.jsx';
 
-const TABS = [['new', 'Nova OS'], ['saved', 'Visitas salvas'], ['dashboard', 'Dashboard']];
+const ReportView = lazy(() => import('./components/ReportView.jsx'));
+const Dashboard = lazy(() => import('./components/Dashboard.jsx'));
+const AdminUsers = lazy(() => import('./components/AdminUsers.jsx'));
+const TechnicalReportForm = lazy(() => import('./components/TechnicalReportForm.jsx'));
+const TechnicalReportList = lazy(() => import('./components/TechnicalReportList.jsx'));
+const TechnicalReportView = lazy(() => import('./components/TechnicalReportView.jsx'));
+
+const TABS = [
+  ['new', 'Visita Preventiva'],
+  ['saved', 'Visitas salvas'],
+  ['technical', 'Relatórios técnicos'],
+  ['dashboard', 'Dashboard'],
+];
 
 export default function App() {
   const auth = useAuth();
@@ -62,16 +73,63 @@ export default function App() {
 }
 
 function VisitApp({ auth }) {
-  const { visits, save, remove, error: visitsError } = useVisits();
   const [tab, setTab] = useState('new');
+  const { visits, save, remove, hydrate: hydrateVisit, error: visitsError } = useVisits(tab === 'saved' || tab === 'dashboard');
+  const isAdmin = auth.profile.role === 'admin';
+  const hasAdminPrivileges = isAdmin || auth.profile.role === 'manager';
   const [menuOpen, setMenuOpen] = useState(false);
   const [visit, setVisit] = useState(newVisit);
   const [report, setReport] = useState(null);
+  const [technicalReport, setTechnicalReport] = useState(() => newTechnicalReport(auth.profile));
+  const [editingTechnicalReport, setEditingTechnicalReport] = useState(false);
+  const [selectedTechnicalReport, setSelectedTechnicalReport] = useState(null);
   const [toast, setToast] = useState('');
+  const {
+    reports: technicalReports,
+    save: saveTechnicalReport,
+    remove: removeTechnicalReport,
+    hydrate: hydrateTechnicalReport,
+    approve: approveTechnicalReport,
+    requestChanges: requestTechnicalReportChanges,
+    error: technicalReportsError,
+    loading: technicalReportsLoading,
+  } = useTechnicalReports(tab === 'technical', hasAdminPrivileges);
+  const technicalReportOverview = useTechnicalReportSummary(tab === 'dashboard');
 
   const say = (m) => { setToast(m); setTimeout(() => setToast(''), 3200); };
-  const tabs = auth.profile.role === 'admin' ? [...TABS, ['admin', 'Logins']] : TABS;
+  const tabs = isAdmin ? [...TABS, ['admin', 'Logins']] : TABS;
   const currentTabLabel = tabs.find(([id]) => id === tab)?.[1] || 'Ordem de Serviço';
+  const sectionFallback = <p role="status" className="p-4 text-center text-slate-400">Carregando seção…</p>;
+
+  const handleOpenVisit = async (savedVisit, shouldEdit = false) => {
+    try {
+      const hydratedVisit = await hydrateVisit(savedVisit);
+      if (shouldEdit) {
+        setVisit(hydratedVisit);
+        setTab('new');
+        window.scrollTo(0, 0);
+      } else {
+        setReport(hydratedVisit);
+      }
+    } catch (error) {
+      say(`Não foi possível carregar as imagens da visita: ${error.message}`);
+    }
+  };
+
+  const handleOpenTechnicalReport = async (savedReport, shouldEdit = false) => {
+    try {
+      const hydratedReport = await hydrateTechnicalReport(savedReport);
+      if (shouldEdit) {
+        setTechnicalReport(hydratedReport);
+        setEditingTechnicalReport(true);
+        window.scrollTo(0, 0);
+      } else {
+        setSelectedTechnicalReport(hydratedReport);
+      }
+    } catch (error) {
+      say(`Não foi possível carregar os anexos do relatório técnico: ${error.message}`);
+    }
+  };
 
   useEffect(() => {
     if (!menuOpen) return undefined;
@@ -111,6 +169,82 @@ function VisitApp({ auth }) {
     }
   };
 
+  const handleApproveTechnicalReport = async (savedReport, signature) => {
+    try {
+      await approveTechnicalReport(savedReport.id, savedReport.ownerId, signature);
+      setSelectedTechnicalReport({
+        ...savedReport,
+        status: 'approved',
+        approvalFeedback: '',
+        approvedAt: Date.now(),
+        approvedByName: auth.profile.display_name || auth.profile.email,
+        managerSignature: signature,
+      });
+      say('Relatório aprovado e finalizado.');
+    } catch (error) {
+      say(`Não foi possível aprovar o relatório: ${error.message}`);
+    }
+  };
+
+  const handleRequestTechnicalReportChanges = async (savedReport, feedback) => {
+    try {
+      await requestTechnicalReportChanges(savedReport.id, savedReport.ownerId, feedback);
+      setSelectedTechnicalReport({
+        ...savedReport,
+        status: 'changes_requested',
+        approvalFeedback: feedback.trim(),
+        updatedAt: Date.now(),
+      });
+      say('Relatório devolvido com as alterações solicitadas.');
+    } catch (error) {
+      say(`Não foi possível devolver o relatório: ${error.message}`);
+    }
+  };
+
+  const handleSaveTechnicalReport = async () => {
+    const isResubmission = technicalReport.status === 'changes_requested';
+    const reportToSave = {
+      ...technicalReport,
+      ownerId: auth.profile.id,
+      data: {
+        ...technicalReport.data,
+        unidade: String(technicalReport.data.unidade || '').trim(),
+        responsavelTecnico: String(technicalReport.data.responsavelTecnico || '').trim(),
+      },
+    };
+    if (!reportToSave.data.unidade || !reportToSave.data.data || !reportToSave.data.responsavelTecnico) {
+      return say('Preencha unidade, data e responsável técnico.');
+    }
+    try {
+      await saveTechnicalReport(reportToSave);
+      const savedReport = {
+        ...reportToSave,
+        status: 'pending',
+        approvalFeedback: '',
+        ownerName: auth.profile.display_name || auth.profile.email,
+      };
+      say(isResubmission ? 'Relatório reenviado para aprovação.' : 'Relatório enviado para aprovação.');
+      setSelectedTechnicalReport(savedReport);
+      setTechnicalReport(newTechnicalReport(auth.profile));
+      setEditingTechnicalReport(false);
+      window.scrollTo(0, 0);
+    } catch (error) {
+      say(`Não foi possível salvar o relatório técnico: ${error.message}`);
+    }
+  };
+
+  const handleRemoveTechnicalReport = async (id, ownerId) => {
+    try {
+      await removeTechnicalReport(id, ownerId);
+      if (selectedTechnicalReport?.id === id && selectedTechnicalReport.ownerId === ownerId) {
+        setSelectedTechnicalReport(null);
+      }
+      say('Relatório técnico excluído.');
+    } catch (error) {
+      say(`Não foi possível excluir o relatório técnico: ${error.message}`);
+    }
+  };
+
   const handleSignOut = async () => {
     try { await auth.signOut(); } catch (error) { say(`Não foi possível sair: ${error.message}`); }
   };
@@ -132,8 +266,8 @@ function VisitApp({ auth }) {
           <div className="flex items-center gap-3">
             <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-600 font-bold tracking-wide text-white">VV</span>
             <div>
-              <p className="font-[var(--font-heading)] text-xl font-bold text-slate-100">DTI VV</p>
-              <p className="text-xs uppercase tracking-[0.16em] text-slate-400">Visitas técnicas</p>
+              <p className="font-[var(--font-heading)] text-xl font-bold text-slate-100">DTI Infra 🦊</p>
+              <p className="text-center text-xs uppercase tracking-[0.16em] text-slate-400">VV Refeições</p>
             </div>
           </div>
           <button
@@ -168,7 +302,7 @@ function VisitApp({ auth }) {
           ))}
         </nav>
         <div className="mt-auto border-t border-slate-800 pt-4">
-          <p className="text-xs leading-relaxed text-slate-500">Sistema de visitas técnicas<br />DTI VV Refeições</p>
+          <p className="text-xs leading-relaxed text-slate-500">Sistema de visitas técnicas<br />DTI VV Refeições - Suporte e Infraestrutura</p>
         </div>
       </aside>
 
@@ -205,27 +339,96 @@ function VisitApp({ auth }) {
           tab === 'dashboard' ? 'max-w-[1600px]' : 'max-w-5xl'
         }`}>
           {visitsError && <p role="alert" className="mb-3 rounded-xl bg-red-950 p-3 text-sm text-red-200">{visitsError}</p>}
+          {tab === 'technical' && technicalReportsError && (
+            <p role="alert" className="mb-3 rounded-xl bg-red-950 p-3 text-sm text-red-200">{technicalReportsError}</p>
+          )}
           {tab === 'new' && <VisitForm visit={visit} onChange={setVisit} onSave={handleSave} />}
           {tab === 'saved' && (
             <VisitList
               visits={visits}
               currentUserId={auth.profile.id}
-              isAdmin={auth.profile.role === 'admin'}
-              onReport={setReport}
-              onEdit={(v) => { setVisit(v); setTab('new'); window.scrollTo(0, 0); }}
+              isAdmin={hasAdminPrivileges}
+              onReport={(savedVisit) => handleOpenVisit(savedVisit)}
+              onEdit={(savedVisit) => handleOpenVisit(savedVisit, true)}
               onRemove={async (id, ownerId) => {
                 try { await remove(id, ownerId); } catch (error) { say(`Não foi possível excluir a visita: ${error.message}`); }
               }}
             />
           )}
-          {tab === 'dashboard' && <Dashboard visits={visits} />}
-          {tab === 'admin' && auth.profile.role === 'admin' && (
-            <AdminUsers currentUserId={auth.profile.id} accessToken={auth.session.access_token} />
+          {tab === 'technical' && (
+            <Suspense fallback={sectionFallback}>
+              {editingTechnicalReport ? (
+                <TechnicalReportForm
+                  report={technicalReport}
+                  onChange={setTechnicalReport}
+                  onSave={handleSaveTechnicalReport}
+                  onCancel={() => {
+                    setTechnicalReport(newTechnicalReport(auth.profile));
+                    setEditingTechnicalReport(false);
+                  }}
+                  onError={say}
+                />
+              ) : (
+                <>
+                  <div className="mb-3 flex justify-end">
+                    <Button
+                      variant="primary"
+                      onClick={() => {
+                        setTechnicalReport(newTechnicalReport(auth.profile));
+                        setEditingTechnicalReport(true);
+                      }}
+                    >
+                      Novo relatório técnico
+                    </Button>
+                  </div>
+                  <TechnicalReportList
+                    reports={technicalReports}
+                    currentUserId={auth.profile.id}
+                    isAdmin={hasAdminPrivileges}
+                    loading={technicalReportsLoading}
+                    onReport={(savedReport) => handleOpenTechnicalReport(savedReport)}
+                    onEdit={(savedReport) => handleOpenTechnicalReport(savedReport, true)}
+                    onRemove={handleRemoveTechnicalReport}
+                  />
+                </>
+              )}
+            </Suspense>
+          )}
+          {tab === 'dashboard' && (
+            <Suspense fallback={sectionFallback}>
+              <Dashboard
+                visits={visits}
+                technicalReportSummary={technicalReportOverview.summary}
+                technicalReportSummaryLoading={technicalReportOverview.loading}
+                technicalReportSummaryError={technicalReportOverview.error}
+                isAdmin={hasAdminPrivileges}
+              />
+            </Suspense>
+          )}
+          {tab === 'admin' && isAdmin && (
+            <Suspense fallback={sectionFallback}>
+              <AdminUsers currentUserId={auth.profile.id} accessToken={auth.session.access_token} />
+            </Suspense>
           )}
         </main>
       </div>
 
-      {report && <ReportView visit={report} onClose={() => setReport(null)} />}
+      {report && (
+        <Suspense fallback={sectionFallback}>
+          <ReportView visit={report} onClose={() => setReport(null)} />
+        </Suspense>
+      )}
+      {selectedTechnicalReport && (
+        <Suspense fallback={sectionFallback}>
+          <TechnicalReportView
+            report={selectedTechnicalReport}
+            isAdmin={hasAdminPrivileges}
+            onClose={() => setSelectedTechnicalReport(null)}
+            onApprove={handleApproveTechnicalReport}
+            onRequestChanges={handleRequestTechnicalReportChanges}
+          />
+        </Suspense>
+      )}
       {toast && (
         <div className="fixed bottom-[calc(84px+env(safe-area-inset-bottom))] left-1/2 z-[60] max-w-[90%] -translate-x-1/2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white shadow-lg md:bottom-5">
           {toast}

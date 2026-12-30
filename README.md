@@ -16,6 +16,7 @@ O sistema permite registrar os dados da visita, inventariar os equipamentos, pre
 ## Principais funcionalidades
 
 - Cadastro completo da visita com dados gerais e horários.
+- Aba separada para relatórios de visita técnica, com anexos e assinaturas.
 - Registro dos dados da visita, incluindo endereço, data, horários e responsáveis.
 - Assinatura do técnico e do responsável da unidade.
 - Inventário de patrimônio com identificação, marca/modelo, número de série, local, IP e status.
@@ -26,6 +27,7 @@ O sistema permite registrar os dados da visita, inventariar os equipamentos, pre
 - Navegação lateral no desktop e menu adaptado para celulares, com formulário responsivo.
 - Detalhamento dos dados, inventário e respostas de cada ordem de serviço.
 - Controle de usuários ativos e perfis de administrador e técnico.
+- Acesso restrito aos próprios relatórios técnicos para técnicos e visão de todos para administradores.
 - Armazenamento centralizado das visitas e dos arquivos.
 - Visualização própria das visitas para técnicos e visão geral para administradores.
 
@@ -90,9 +92,10 @@ A saída será criada na pasta `dist/`.
 5. Colete as assinaturas do técnico e do responsável da unidade.
 6. Salve a ordem de serviço e visualize, baixe ou imprima o relatório.
 7. Consulte registros anteriores em **Visitas salvas**.
-8. Acesse **Dashboard** para filtrar ordens de serviço e consultar a visão geral, o inventário agrupado por unidade e uma lista dedicada de pendências.
+8. Em **Relatórios técnicos**, registre e consulte relatórios no padrão FOR_TI_XX. O envio fica aguardando aprovação; somente administradores podem aprovar e assinar ou devolver com pendências. O técnico corrige e reenvia relatórios devolvidos. Após aprovados, ficam finalizados.
+9. Acesse **Dashboard** para filtrar ordens de serviço e consultar a visão geral, o inventário agrupado por unidade e uma lista dedicada de pendências. O dashboard mostra apenas as contagens de relatórios técnicos aguardando aprovação e aprovados; não carrega seus detalhes ou anexos.
 
-Administradores também podem criar logins por convite, alterar permissões, ativar ou desativar contas e editar nome, e-mail e senha na aba **Logins**. As alterações diretas de e-mail e senha passam por uma Edge Function que verifica a função administrativa. O layout do relatório é fixo para manter o padrão do formulário FOR_TI_05.
+Administradores também podem criar logins por convite, alterar permissões, ativar ou desativar contas e editar nome, e-mail e senha na aba **Logins**. Gerentes têm os privilégios operacionais de administrador, incluindo consulta e aprovação de relatórios técnicos, mas não acessam nem administram logins. As alterações diretas de e-mail e senha passam por uma Edge Function que verifica a função administrativa. Os relatórios técnicos usam uma tabela e um bucket de arquivos separados; as regras do banco permitem que administradores e gerentes aprovem e assinem relatórios.
 
 O dashboard considera apenas ordens salvas com o formato novo. Visitas antigas continuam disponíveis em **Visitas salvas**, mas não entram nos indicadores.
 
@@ -100,15 +103,16 @@ O dashboard considera apenas ordens salvas com o formato novo. Visitas antigas c
 
 ```text
 src/
-  components/              Interface, formulário e relatórios
+  components/              Interface, formulários e relatórios
   components/Dashboard.jsx Indicadores, gráficos e detalhes das OS
   config/schema.js         Listas de verificação e opções do inventário
   hooks/                   Autenticação e carregamento de dados
   lib/report.js            Geração e download da ordem de serviço
-  lib/storage.js           Visitas e anexos no Supabase
+  lib/technicalReport.js   Modelo e geração do relatório técnico
+  lib/storage.js           Visitas, relatórios técnicos e anexos no Supabase
   lib/supabase.js          Configuração do cliente Supabase
 supabase/
-  migrations/              Estrutura inicial do banco
+  migrations/              Estrutura e políticas do banco
   functions/invite-user/   Função para convidar usuários
   functions/update-user/   Função protegida para editar contas
 ```
@@ -121,18 +125,25 @@ O Supabase fornece a infraestrutura central do projeto:
 - **PostgreSQL:** salva os perfis e os dados das visitas.
 - **Row Level Security:** limita o acesso aos registros conforme o perfil do usuário.
 - **Storage:** guarda as fotos e assinaturas no bucket privado `visit-assets`.
+- **Relatórios técnicos:** usa a tabela `technical_visit_reports` e o bucket privado `technical-report-assets`, com acesso restrito por proprietário ou perfil administrativo.
 - **Edge Functions:** permite que administradores convidem usuários e atualizem e-mail e senha sem expor a chave de serviço no navegador.
 
-Técnicos ativos podem criar e editar suas próprias visitas. Administradores podem consultar todas as visitas e gerenciar os usuários.
+Técnicos ativos podem criar e editar suas próprias visitas. Na área de relatórios técnicos, cada técnico consulta os próprios registros; administradores e gerentes podem consultar todos e excluir relatórios de qualquer status, inclusive aprovados. A aprovação, a devolução para ajustes e a assinatura gerencial são exclusivas de administradores e gerentes. Relatórios aprovados ficam finalizados, e relatórios devolvidos podem ser corrigidos e reenviados. No dashboard aparecem somente contagens sujeitas às mesmas regras de acesso; conteúdo e anexos permanecem na aba de relatórios.
 
 ### Configuração inicial
 
 1. Crie um projeto no Supabase.
 2. Copie a URL do projeto e a chave publicável para o `.env.local`.
-3. No SQL Editor, execute:
+3. No SQL Editor, execute as migrações em ordem cronológica:
 
    ```text
    supabase/migrations/20261203150000_create_initial_schema.sql
+   supabase/migrations/20261229141800_allow_active_users_read_all_visits.sql
+   supabase/migrations/20261230150000_create_technical_visit_reports.sql
+   supabase/migrations/20261230160000_technical_report_approval_workflow.sql
+   supabase/migrations/20261230170000_technical_report_status_index.sql
+   supabase/migrations/20261230180000_admin_delete_technical_reports.sql
+   supabase/migrations/20261230190000_manager_role_permissions.sql
    ```
 
 4. Em **Authentication > Providers**, desative o cadastro público, caso exista. Os usuários devem ser criados por convite.

@@ -23,5 +23,6 @@ export function useVisits(enabled = true) {
     await visitsApi.remove(id, ownerId);
     await reload();
   };
-  return { visits, save, remove, reload, error };
+  const hydrate = (visit) => visitsApi.hydrate(visit);
+  return { visits, save, remove, hydrate, reload, error };
 }

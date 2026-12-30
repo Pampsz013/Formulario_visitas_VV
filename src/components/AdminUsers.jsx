@@ -265,6 +265,7 @@ export default function AdminUsers({ currentUserId, accessToken }) {
                   onChange={(event) => updateUser(user, { role: event.target.value })}
                 >
                   <option value="technician">Técnico</option>
+                  <option value="manager">Gerente</option>
                   <option value="admin">Administrador</option>
                 </select>
                 <Button

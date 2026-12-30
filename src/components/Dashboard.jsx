@@ -106,6 +106,33 @@ function Metric({ label, value, tone = 'text-slate-100' }) {
   );
 }
 
+function TechnicalReportSummary({ summary, loading, error, isAdmin }) {
+  return (
+    <Card>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <CardTitle>Relatórios técnicos</CardTitle>
+        <span className="text-sm text-slate-500">{isAdmin ? 'Toda a equipe' : 'Seus relatórios'}</span>
+      </div>
+      {error ? (
+        <p role="alert" className="text-sm text-red-300">{error}</p>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Metric
+            label="Aguardando aprovação"
+            value={loading ? '…' : summary.pending}
+            tone="text-amber-300"
+          />
+          <Metric
+            label="Aprovados"
+            value={loading ? '…' : summary.approved}
+            tone="text-emerald-300"
+          />
+        </div>
+      )}
+    </Card>
+  );
+}
+
 function StatusChart({ counts, height = 220 }) {
   const data = STATUS_OPTIONS.map((status) => ({ name: status, value: counts[status] }));
   const total = data.reduce((sum, item) => sum + item.value, 0);
@@ -322,7 +349,13 @@ function PendingDashboard({ visits }) {
   );
 }
 
-export default function Dashboard({ visits }) {
+export default function Dashboard({
+  visits,
+  technicalReportSummary,
+  technicalReportSummaryLoading,
+  technicalReportSummaryError,
+  isAdmin,
+}) {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [unit, setUnit] = useState('');
@@ -344,8 +377,8 @@ export default function Dashboard({ visits }) {
   }), [newVisits, dateFrom, dateTo, unit, technician]);
 
   useEffect(() => {
-    if (!filteredVisits.some((visit) => String(visit.id) === selectedId)) {
-      setSelectedId(String(filteredVisits[0]?.id || ''));
+    if (selectedId && !filteredVisits.some((visit) => String(visit.id) === selectedId)) {
+      setSelectedId('');
     }
   }, [filteredVisits, selectedId]);
 
@@ -387,15 +420,29 @@ export default function Dashboard({ visits }) {
 
   if (!newVisits.length) {
     return (
-      <Card>
-        <CardTitle>Dashboard</CardTitle>
-        <p className="text-slate-400">Ainda não há ordens de serviço no novo padrão para exibir.</p>
-      </Card>
+      <div className="space-y-3">
+        <TechnicalReportSummary
+          summary={technicalReportSummary}
+          loading={technicalReportSummaryLoading}
+          error={technicalReportSummaryError}
+          isAdmin={isAdmin}
+        />
+        <Card>
+          <CardTitle>Dashboard</CardTitle>
+          <p className="text-slate-400">Ainda não há ordens de serviço no novo padrão para exibir.</p>
+        </Card>
+      </div>
     );
   }
 
   return (
     <div className="space-y-3">
+      <TechnicalReportSummary
+        summary={technicalReportSummary}
+        loading={technicalReportSummaryLoading}
+        error={technicalReportSummaryError}
+        isAdmin={isAdmin}
+      />
       <Card>
         <CardTitle>Dashboard de ordens de serviço</CardTitle>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -510,6 +557,7 @@ export default function Dashboard({ visits }) {
                 <tbody>
                   {filteredVisits.map((visit) => {
                     const hasPending = getPendingItems(visit).length > 0;
+                    const isSelected = String(visit.id) === selectedId;
                     return (
                       <tr className="border-b border-slate-800" key={visit.id}>
                         <td className="px-2 py-3">{formatDate(visit.data.data)}</td>
@@ -519,10 +567,12 @@ export default function Dashboard({ visits }) {
                         <td className="px-2 py-3">
                           <button
                             type="button"
+                            aria-expanded={isSelected}
+                            aria-controls="visit-details"
                             className="rounded-lg border border-blue-700 px-3 py-2 font-semibold text-blue-200 hover:bg-blue-950"
-                            onClick={() => setSelectedId(String(visit.id))}
+                            onClick={() => setSelectedId(isSelected ? '' : String(visit.id))}
                           >
-                            Ver detalhes
+                            {isSelected ? 'Ocultar detalhes' : 'Ver detalhes'}
                           </button>
                         </td>
                       </tr>
@@ -534,7 +584,7 @@ export default function Dashboard({ visits }) {
           </Card>
 
           {selectedVisit && (
-            <div>
+            <div id="visit-details">
               <h2 className="mb-3 text-xl font-bold text-slate-100">Detalhamento da OS</h2>
               <VisitDetails visit={selectedVisit} />
             </div>
