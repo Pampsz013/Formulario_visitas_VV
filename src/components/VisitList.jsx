@@ -3,10 +3,11 @@ import { Button, Card } from './ui.jsx';
 
 const fmt = (d) => (d ? d.split('-').reverse().join('/') : '—');
 
-export default function VisitList({ visits, currentUserId, onReport, onEdit, onRemove }) {
+export default function VisitList({ visits, currentUserId, isAdmin, onReport, onEdit, onRemove }) {
   const [confirm, setConfirm] = useState(null);
-  if (!visits.length) return <Card>Nenhuma visita salva ainda.</Card>;
-  return visits.map((v) => (
+  const visibleVisits = isAdmin ? visits : visits.filter((visit) => visit.ownerId === currentUserId);
+  if (!visibleVisits.length) return <Card>Nenhuma visita salva ainda.</Card>;
+  return visibleVisits.map((v) => (
     <Card className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center" key={`${v.ownerId}:${v.id}`}>
       <div className="min-w-0">
         <h2 className="font-[var(--font-heading)] text-xl font-bold">{v.data.unidade || 'Sem nome'}</h2>

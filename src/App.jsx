@@ -210,6 +210,7 @@ function VisitApp({ auth }) {
             <VisitList
               visits={visits}
               currentUserId={auth.profile.id}
+              isAdmin={auth.profile.role === 'admin'}
               onReport={setReport}
               onEdit={(v) => { setVisit(v); setTab('new'); window.scrollTo(0, 0); }}
               onRemove={async (id, ownerId) => {
